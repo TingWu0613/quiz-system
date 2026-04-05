@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>企業講師專業培訓系統</title>
+    <style>
+        body { font-family: "Microsoft JhengHei", "標楷體", sans-serif; background: #f0f2f5; display: flex; justify-content: center; padding: 20px; }
+        .card { width: 100%; max-width: 500px; background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        h2 { color: #1a73e8; text-align: center; margin-bottom: 25px; }
+        .page { display: none; }
+        .active { display: block; }
+        label { font-weight: bold; display: block; margin-top: 15px; }
+        input, select { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; font-size: 16px; }
+        button { width: 100%; padding: 15px; background: #1a73e8; color: white; border: none; border-radius: 10px; cursor: pointer; font-size: 18px; margin-top: 10px; }
+        button:hover { background: #1557b0; }
+        .opt-btn { background: #ffffff; color: #333; margin: 8px 0; text-align: left; border: 2px solid #eee; font-size: 16px; padding: 12px; }
+        .opt-btn:hover { border-color: #1a73e8; background: #f8fbff; }
+        .feedback-box { background: #fff4e5; border-left: 5px solid #ffa000; padding: 15px; margin-top: 15px; border-radius: 8px; animation: fadeIn 0.5s; }
+        .wrong-msg { color: #d93025; font-weight: bold; font-size: 18px; }
+        .result-item { border-bottom: 1px solid #eee; padding: 10px 0; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div id="page1" class="page active">
+        <h2>培訓測驗系統</h2>
+        <label>學員姓名</label>
+        <input type="text" id="userName" placeholder="請輸入姓名">
+        <label>測驗主題</label>
+        <select id="category">
+            <option value="金融趨勢">1. 金融趨勢與區塊鏈 (論文 46)</option>
+            <option value="電動車">2. 電動車充換電研究 (論文 42)</option>
+            <option value="觀光旅遊">3. 觀光旅遊業前景探討 (論文 44)</option>
+        </select>
+        <button onclick="startQuiz()">開始測驗</button>
+    </div>
+
+    <div id="page2" class="page">
+        <div id="progress" style="color: #666; margin-bottom: 10px;"></div>
+        <div id="questionText" style="font-size: 20px; font-weight: bold; margin-bottom: 20px;"></div>
+        <div id="optionsGroup"></div>
+        <div id="feedbackArea"></div>
+    </div>
+
+    <div id="page3" class="page">
+        <h2 style="color: #28a745;">測驗完成</h2>
+        <div id="scoreSummary" style="text-align: center; font-size: 22px; margin-bottom: 20px;"></div>
+        <div id="wrongReview"></div>
+        <button onclick="sendMail()" style="background: #34a853;">寄送結果給講師</button>
+    </div>
+</div>
+
+<script>
+    const db = {
+        "金融趨勢": [
+            {q: "財金公司研究將區塊鏈應用在何處以節省成本？", o: ["ATM 提款", "電子函證", "信用卡發卡", "臨櫃開戶"], c: 1, e: "應用於電子函證可節省銀行與事務所間往返之認證成本與時間。"},
+            {q: "區塊鏈技術因具有哪種機制，使其能免受全球趨勢影響？", o: ["中心化", "高手續費", "去中心化", "實體備份"], c: 2, e: "區塊鏈具去中心化特性，能免受單一國家政策波瀾。"},
+            {q: "根據本研究，網路銀行最大的好處為何？", o: ["增加紙鈔交易", "減少紙鈔與硬幣運作", "增加臨櫃人員", "提高分行租金"], c: 1, e: "網銀無需實體鈔票交易，優點在於減少紙鈔運作。"},
+            {q: "未來哪種資訊技術將有利於解決區塊鏈大資料傳輸問題？", o: ["3G", "4G", "5G", "撥接網路"], c: 2, e: "5G 技術發展有利於解決資料量轉換與存取限制。"}
+        ],
+        "電動車": [
+            {q: "加州政府宣布哪一年起禁售汽柴油新車？", o: ["2025", "2030", "2035", "2040"], c: 2, e: "加州政府宣布自 2035 年起禁售燃油新車以減少碳排。"},
+            {q: "台灣地狹人稠環境較適合哪種電動車充電方式？", o: ["插電式", "抽換式電池", "氫能", "太陽能"], c: 1, e: "研究顯示抽換式電池較適合台灣一般大眾需求。"},
+            {q: "插電式充電相對於換電式的主要優點為何？", o: ["速度極快", "發展早且普及率高", "無需充電樁", "成本極低"], c: 1, e: "插電式發展較早，普及率較高，施工容易且車型多。"}
+        ],
+        "觀光旅遊": [
+            {q: "新冠肺炎 (COVID-19) 影響下，台灣哪種產業受害最深？", o: ["製造業", "金融業", "餐旅業", "建築業"], c: 2, e: "餐旅業是疫情中受害最大的受災產業。"},
+            {q: "疫情期間最先推出「偽出國」體驗的是哪家航空公司？", o: ["長榮", "華航", "星宇", "台虎"], c: 3, e: "台灣虎航於 2020 年 8 月率先推出微旅行體驗。"},
+            {q: "交通部航港局提出的「海運新秩序」主要針對哪個時代？", o: ["大航海時代", "疫情前期", "後疫情時代", "工業 4.0"], c: 2, e: "主要探討後疫情時代，海運新秩序之發展。"}
+        ]
+    };
+
+    let user = "", cat = "", qList = [], idx = 0, score = 0, wrngs = [];
+
+    function startQuiz() {
+        user = document.getElementById('userName').value;
+        cat = document.getElementById('category').value;
+        if(!user) return alert("請輸入姓名");
+        qList = db[cat];
+        showPage(2);
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        const item = qList[idx];
+        document.getElementById('progress').innerText = `主題：${cat} | 第 ${idx + 1} / ${qList.length} 題`;
+        document.getElementById('questionText').innerText = item.q;
+        document.getElementById('feedbackArea').innerHTML = "";
+        
+        const group = document.getElementById('optionsGroup');
+        group.innerHTML = "";
+        item.o.forEach((txt, i) => {
+            const b = document.createElement('button');
+            b.className = "opt-btn";
+            b.innerText = txt;
+            b.onclick = () => check(i);
+            group.appendChild(b);
+        });
+    }
+
+    function check(ans) {
+        const item = qList[idx];
+        const group = document.getElementById('optionsGroup');
+        const feedback = document.getElementById('feedbackArea');
+        
+        // 答對邏輯
+        if (ans === item.c) {
+            score++;
+            next(); // 直接進入下一題
+        } 
+        // 答錯邏輯
+        else {
+            const btns = group.getElementsByClassName('opt-btn');
+            for(let b of btns) b.disabled = true; // 鎖定按鈕
+            
+            wrngs.push({q: item.q, ca: item.o[item.c], ex: item.e});
+            feedback.innerHTML = `
+                <div class="feedback-box">
+                    <div class="wrong-msg">答錯了！</div>
+                    <p><b>正確答案：</b>${item.o[item.c]}</p>
+                    <p><b>解析：</b>${item.e}</p>
+                    <button onclick="next()">進入下一題</button>
+                </div>`;
+        }
+    }
+
+    function next() {
+        idx++;
+        if (idx < qList.length) {
+            loadQuestion();
+        } else {
+            showResult();
+        }
+    }
+
+    function showResult() {
+        showPage(3);
+        const per = Math.round((score / qList.length) * 100);
+        document.getElementById('scoreSummary').innerHTML = `學員：${user}<br>得分：<b>${per} 分</b><br>正確數：${score} / ${qList.length}`;
+        
+        let html = "<h4>錯題回顧：</h4>";
+        if (wrngs.length === 0) html += "<p style='color:green;'>優秀！全部答對。</p>";
+        wrngs.forEach(w => {
+            html += `<div class="result-item"><p><b>問：</b>${w.q}</p><p style="color:green;"><b>正解：</b>${w.ca}</p><p><small>${w.ex}</small></p></div>`;
+        });
+        document.getElementById('wrongReview').innerHTML = html;
+    }
+
+    function showPage(n) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById('page' + n).classList.add('active');
+    }
+
+    function sendMail() {
+        const per = Math.round((score / qList.length) * 100);
+        const mail = "senya0613@gmail.com";
+        const subject = encodeURIComponent(`測驗報告：${user} (${cat})`);
+        
+        let wrongStr = "錯題明細：\n";
+        wrngs.forEach((w, i) => {
+            wrongStr += `${i+1}. ${w.q} (正確答案：${w.ca})\n`;
+        });
+
+        const body = encodeURIComponent(
+            `學員姓名：${user}\n` +
+            `測驗分類：${cat}\n` +
+            `正確率：${per}%\n` +
+            `答對題數：${score} / ${qList.length}\n\n` +
+            wrongStr
+        );
+        window.location.href = `mailto:${mail}?subject=${subject}&body=${body}`;
+    }
+</script>
+</body>
+</html>
